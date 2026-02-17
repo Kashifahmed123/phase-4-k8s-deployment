@@ -1,0 +1,393 @@
+# Phase IV: Kubernetes Deployment & Orchestration
+
+> Local Kubernetes deployment of Todo-AI application using Docker, Minikube, and Helm
+
+![Docker](https://img.shields.io/badge/Docker-Multi--stage-blue?style=flat-square&logo=docker)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-v1.35-326CE5?style=flat-square&logo=kubernetes)
+![Minikube](https://img.shields.io/badge/Minikube-Local-FF6D00?style=flat-square)
+![Helm](https://img.shields.io/badge/Helm-v4.1-0F1689?style=flat-square&logo=helm)
+
+## 🎯 Overview
+
+Phase IV implements professional-grade containerization and Kubernetes orchestration for the Todo-AI application. This phase transforms the application into a cloud-native, production-ready deployment running on a local Kubernetes cluster.
+
+### What's Included
+
+- **Multi-stage Docker images** optimized for size and security
+- **Kubernetes manifests** for deployments, services, and configurations
+- **Helm charts** for production-grade deployment management
+- **Minikube setup** for local Kubernetes cluster
+- **Health checks** and monitoring configurations
+- **Load balancing** with multiple frontend replicas
+- **Comprehensive documentation** and troubleshooting guides
+
+## 📊 Deployment Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    Minikube Cluster                      │
+│  ┌───────────────────────────────────────────────────┐  │
+│  │              Namespace: todo-app                   │  │
+│  │                                                     │  │
+│  │  ┌──────────────┐         ┌──────────────────┐   │  │
+│  │  │   Frontend   │         │     Backend      │   │  │
+│  │  │  (2 replicas)│────────▶│   (1 replica)    │   │  │
+│  │  │  NodePort    │         │   ClusterIP      │   │  │
+│  │  │  Port: 3000  │         │   Port: 8006     │   │  │
+│  │  └──────────────┘         └──────────────────┘   │  │
+│  │         │                          │              │  │
+│  │         │                          │              │  │
+│  │    ConfigMaps              SQLite Database        │  │
+│  │    Secrets                 (Persistent)           │  │
+│  └───────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────┘
+         │
+         ▼
+   http://localhost:30000
+```
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- **Docker Desktop** (with Kubernetes enabled) or Docker Engine
+- **Minikube** v1.38+
+- **kubectl** (Kubernetes CLI)
+- **Helm** v4.1+ (optional, for Helm deployment)
+- **Git**
+
+### Installation
+
+1. **Clone the repository**
+```bash
+git clone https://github.com/Kashifahmed123/phase-4-k8s-deployment.git
+cd phase-4-k8s-deployment
+```
+
+2. **Start Minikube**
+```bash
+minikube start --driver=docker
+```
+
+3. **Build Docker images**
+```bash
+cd k8s/dockerfiles
+docker build -f backend.Dockerfile -t todo-backend:latest ../../backend
+docker build -f frontend.Dockerfile -t todo-frontend:latest ../../frontend
+```
+
+4. **Load images into Minikube**
+```bash
+minikube image load todo-backend:latest
+minikube image load todo-frontend:latest
+```
+
+5. **Deploy to Kubernetes**
+```bash
+kubectl apply -f k8s/manifests/
+```
+
+6. **Access the application**
+```bash
+minikube service frontend-service -n todo-app --url
+```
+
+Visit the URL shown (e.g., `http://127.0.0.1:xxxxx`)
+
+## 📦 Docker Images
+
+### Backend Image
+- **Base:** Python 3.13-slim
+- **Size:** 351MB
+- **Package Manager:** pip
+- **Features:**
+  - Multi-stage build for optimization
+  - Non-root user (uid 1000)
+  - Health check endpoint
+  - Async SQLite support
+
+### Frontend Image
+- **Base:** Node 20-alpine
+- **Size:** 300MB
+- **Package Manager:** pnpm
+- **Features:**
+  - Multi-stage build with standalone output
+  - Non-root user (uid 1000)
+  - Production-optimized Next.js build
+  - Minimal runtime dependencies
+
+## ☸️ Kubernetes Resources
+
+### Deployments
+- **Backend:** 1 replica with resource limits (CPU: 250m-500m, Memory: 256Mi-512Mi)
+- **Frontend:** 2 replicas for load balancing
+
+### Services
+- **Backend:** ClusterIP (internal only) on port 8006
+- **Frontend:** NodePort (external access) on port 3000 → 30000
+
+### Configuration
+- **ConfigMaps:** Environment variables and application config
+- **Secrets:** Sensitive data (JWT secrets, API keys)
+- **Namespace:** Isolated `todo-app` namespace
+
+### Health Checks
+- **Liveness Probes:** Ensure containers are running
+- **Readiness Probes:** Ensure containers are ready to serve traffic
+
+## 🎛️ Deployment Options
+
+### Option 1: Using kubectl (Recommended for learning)
+```bash
+kubectl apply -f k8s/manifests/
+```
+
+### Option 2: Using Helm (Recommended for production)
+```bash
+helm install todo-app k8s/helm/todo-app --values k8s/helm/todo-app/values-dev.yaml
+```
+
+### Option 3: Using deployment script
+```bash
+./scripts/deploy-minikube.sh
+```
+
+## 🔍 Verification
+
+### Check deployment status
+```bash
+kubectl get all -n todo-app
+```
+
+### Check pod logs
+```bash
+kubectl logs -n todo-app deployment/backend-deployment
+kubectl logs -n todo-app deployment/frontend-deployment
+```
+
+### Run health checks
+```bash
+./scripts/health-check.sh
+```
+
+### Verify deployment
+```bash
+./scripts/verify-deployment.sh
+```
+
+## 🌐 Accessing the Application
+
+### Method 1: Minikube Service (Recommended)
+```bash
+minikube service frontend-service -n todo-app --url
+```
+
+### Method 2: Port Forwarding
+```bash
+kubectl port-forward -n todo-app service/frontend-service 3000:3000
+```
+Then visit: http://localhost:3000
+
+### Method 3: NodePort (Direct)
+```bash
+minikube ip  # Get Minikube IP
+# Visit: http://<minikube-ip>:30000
+```
+
+## 📚 Documentation
+
+Detailed documentation is available in the `/docs` directory:
+
+- **[Docker Build Guide](docs/docker-build.md)** - Building and optimizing Docker images
+- **[Kubernetes Setup](docs/kubernetes-setup.md)** - Detailed Kubernetes configuration
+- **[Helm Deployment](docs/helm-deployment.md)** - Using Helm charts for deployment
+- **[Troubleshooting](docs/troubleshooting.md)** - Common issues and solutions
+
+## 🧪 Testing
+
+### Run all tests
+```bash
+./scripts/test-backend.sh
+./scripts/test-frontend.sh
+./scripts/test-auth-features.sh
+./scripts/test-task-features.sh
+./scripts/test-chat-features.sh
+```
+
+### Performance testing
+```bash
+./scripts/test-performance.sh
+```
+
+### Scaling test
+```bash
+./scripts/test-scaling.sh
+```
+
+## 🛠️ Development Workflow
+
+### Local development with docker-compose
+```bash
+docker-compose up -d
+```
+
+### Update deployment
+```bash
+# Rebuild images
+docker build -f k8s/dockerfiles/backend.Dockerfile -t todo-backend:latest backend
+minikube image load todo-backend:latest
+
+# Restart deployment
+kubectl rollout restart deployment/backend-deployment -n todo-app
+```
+
+### View logs in real-time
+```bash
+kubectl logs -f -n todo-app deployment/backend-deployment
+```
+
+## 🔧 Configuration
+
+### Environment Variables
+
+Backend (ConfigMap):
+- `DATABASE_URL`: SQLite database connection string
+- `PORT`: Backend server port (8006)
+
+Backend (Secrets):
+- `JWT_SECRET`: JWT token signing secret
+- `OPENAI_API_KEY`: OpenAI API key for AI features
+
+Frontend:
+- `NEXT_PUBLIC_API_URL`: Backend API URL
+- `NODE_ENV`: Environment (production)
+
+### Resource Limits
+
+**Backend:**
+- CPU: 250m (request) / 500m (limit)
+- Memory: 256Mi (request) / 512Mi (limit)
+
+**Frontend:**
+- CPU: 250m (request) / 500m (limit)
+- Memory: 256Mi (request) / 512Mi (limit)
+
+## 🐛 Troubleshooting
+
+### Pods not starting
+```bash
+kubectl describe pod -n todo-app <pod-name>
+kubectl logs -n todo-app <pod-name>
+```
+
+### Image pull errors
+```bash
+# Verify images are loaded
+minikube image ls | grep todo
+
+# Reload images
+minikube image load todo-backend:latest
+minikube image load todo-frontend:latest
+```
+
+### Service not accessible
+```bash
+# Check service endpoints
+kubectl get endpoints -n todo-app
+
+# Check service details
+kubectl describe service frontend-service -n todo-app
+```
+
+### Database issues
+```bash
+# Check backend logs
+kubectl logs -n todo-app deployment/backend-deployment | grep -i database
+
+# Exec into backend pod
+kubectl exec -it -n todo-app deployment/backend-deployment -- sh
+```
+
+For more troubleshooting tips, see [docs/troubleshooting.md](docs/troubleshooting.md)
+
+## 📈 Monitoring
+
+### Check resource usage
+```bash
+kubectl top pods -n todo-app
+kubectl top nodes
+```
+
+### View cluster events
+```bash
+kubectl get events -n todo-app --sort-by='.lastTimestamp'
+```
+
+### Minikube dashboard
+```bash
+minikube dashboard
+```
+
+## 🧹 Cleanup
+
+### Delete deployment
+```bash
+kubectl delete namespace todo-app
+```
+
+### Stop Minikube
+```bash
+minikube stop
+```
+
+### Delete Minikube cluster
+```bash
+minikube delete
+```
+
+## 📊 Deployment Metrics
+
+**Achieved Results:**
+- ✅ Backend image: 351MB (optimized multi-stage build)
+- ✅ Frontend image: 300MB (standalone Next.js output)
+- ✅ Deployment time: ~2 minutes
+- ✅ Zero-downtime rolling updates
+- ✅ 2 frontend replicas for load balancing
+- ✅ Health checks: 100% passing
+- ✅ Uptime: 3+ hours (tested)
+
+## 🎓 Learning Outcomes
+
+This phase demonstrates:
+- Docker containerization best practices
+- Multi-stage builds for optimization
+- Kubernetes resource management
+- Service discovery and networking
+- ConfigMaps and Secrets management
+- Health checks and readiness probes
+- Horizontal scaling with replicas
+- Helm chart templating
+- Local Kubernetes development workflow
+
+## 🔗 Related Repositories
+
+- **Phase 2:** [Todo Fullstack Web App](https://github.com/Kashifahmed123/phase-2-todo-fullstack-web-app)
+- **Phase 3:** AI Chatbot & MCP Integration (included in Phase 2 repo)
+
+## 📝 License
+
+This project is part of the Governor Sindh AI Course Hackathon - Quarter 4b.
+
+## 🤝 Contributing
+
+This is a hackathon project. For questions or issues, please open an issue on GitHub.
+
+## 🙏 Acknowledgments
+
+- Governor Sindh AI Course Team
+- Kubernetes & Docker communities
+- FastAPI & Next.js communities
+
+---
+
+**Built with ❤️ for Governor Sindh AI Course Hackathon - Quarter 4b**
