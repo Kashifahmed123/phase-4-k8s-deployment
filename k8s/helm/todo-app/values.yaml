@@ -1,0 +1,122 @@
+# Default values for todo-app Helm chart
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Backend configuration
+backend:
+  # Docker image configuration
+  image: todo-backend:latest
+  imagePullPolicy: IfNotPresent
+
+  # Number of replicas
+  replicas: 1
+
+  # Resource limits and requests
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # Health check probes
+  probes:
+    liveness:
+      path: /health
+      port: 8006
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readiness:
+      path: /ready
+      port: 8006
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 2
+
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 8006
+    targetPort: 8006
+
+# Frontend configuration
+frontend:
+  # Docker image configuration
+  image: todo-frontend:latest
+  imagePullPolicy: IfNotPresent
+
+  # Number of replicas (2+ for load balancing)
+  replicas: 2
+
+  # Resource limits and requests
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # Health check probes
+  probes:
+    liveness:
+      path: /api/health
+      port: 3000
+      initialDelaySeconds: 20
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readiness:
+      path: /api/ready
+      port: 3000
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 2
+
+  # Service configuration
+  service:
+    type: NodePort
+    port: 3000
+    targetPort: 3000
+    nodePort: 30000
+
+# Non-sensitive configuration (ConfigMap)
+config:
+  frontendUrl: "http://localhost:3000"
+  environment: "development"
+  logLevel: "info"
+
+# Sensitive configuration (Secret)
+# IMPORTANT: Provide these values at install time via --set or values file
+# Never commit secrets to Git!
+secrets:
+  # Database connection string
+  # Example: sqlite+aiosqlite:///./test.db
+  # Example: postgresql://user:password@host:5432/dbname
+  databaseUrl: ""
+
+  # JWT signing secret (must be 32+ characters)
+  # Example: dev-secret-key-32-characters-long
+  authSecret: ""
+
+  # JWT algorithm
+  jwtAlgorithm: "HS256"
+
+  # OpenAI API key (optional - for AI chatbot)
+  # openaiApiKey: ""
+
+# Namespace configuration
+namespace:
+  create: true
+  name: todo-app
+
+# Labels applied to all resources
+labels:
+  app: todo-app
+  phase: "4"
+  managed-by: helm

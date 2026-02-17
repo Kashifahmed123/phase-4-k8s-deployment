@@ -1,0 +1,171 @@
+# Kubernetes Service Contract
+
+**Resource Type**: Service
+**API Version**: v1
+**Purpose**: Define contract for backend and frontend Service manifests
+
+## Required Fields
+
+### Metadata
+- `name`: string (required) - Service name
+- `namespace`: string (required) - Must be "todo-app"
+- `labels`: map (required) - Must include app, tier
+
+### Spec
+- `type`: string (required) - ClusterIP, NodePort, or LoadBalancer
+- `selector`: map (required) - Label selector for pods
+- `ports`: array (required) - Port mappings
+
+### Port Specification
+- `port`: integer (required) - Service port (1-65535)
+- `targetPort`: integer (required) - Container port
+- `protocol`: string (required) - TCP or UDP
+- `nodePort`: integer (optional) - External port for NodePort type (30000-32767)
+
+## Validation Rules
+
+### Service Type
+- **ClusterIP**: Internal only, no external access
+- **NodePort**: External access via node IP:nodePort
+- **LoadBalancer**: Cloud provider load balancer (not for Minikube)
+
+### Port Ranges
+- Service port: 1-65535
+- Target port: Must match container port in Deployment
+- Node port: 30000-32767 (Kubernetes default range)
+
+### Selector
+- Must match at least one pod label
+- Typically matches Deployment selector
+
+## Example: Backend Service (ClusterIP)
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+  namespace: todo-app
+  labels:
+    app: backend
+    tier: api
+    phase: "4"
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+    tier: api
+  ports:
+  - port: 8006
+    targetPort: 8006
+    protocol: TCP
+    name: http
+```
+
+**DNS Name**: `backend-service.todo-app.svc.cluster.local`
+
+**Access Pattern**: Internal only, accessed by frontend pods via DNS name
+
+## Example: Frontend Service (NodePort)
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  namespace: todo-app
+  labels:
+    app: frontend
+    tier: web
+    phase: "4"
+spec:
+  type: NodePort
+  selector:
+    app: frontend
+    tier: web
+  ports:
+  - port: 3000
+    targetPort: 3000
+    nodePort: 30000
+    protocol: TCP
+    name: http
+```
+
+**DNS Name**: `frontend-service.todo-app.svc.cluster.local`
+
+**Access Pattern**:
+- Internal: `http://frontend-service:3000`
+- External: `http://<minikube-ip>:30000`
+
+## Service Discovery
+
+### DNS Resolution
+- **Short name**: `backend-service` (within same namespace)
+- **FQDN**: `backend-service.todo-app.svc.cluster.local`
+- **Cross-namespace**: Must use FQDN
+
+### Environment Variables
+Kubernetes automatically injects service environment variables:
+- `BACKEND_SERVICE_SERVICE_HOST`: Service IP
+- `BACKEND_SERVICE_SERVICE_PORT`: Service port
+
+### Recommended Approach
+Use DNS names for service discovery (more flexible than environment variables)
+
+## Load Balancing
+
+### Algorithm
+- Default: Round-robin across healthy pods
+- Session affinity: Optional (sessionAffinity: ClientIP)
+
+### Health-Based Routing
+- Only routes to pods passing readiness probes
+- Automatically removes unhealthy pods from rotation
+- Re-adds pods when readiness probe succeeds
+
+## Contract Violations
+
+### Critical Violations (Service will fail)
+- Missing required fields
+- Invalid port numbers
+- Selector matches no pods
+- NodePort outside valid range
+
+### Warning Violations (Service may not work as expected)
+- Target port doesn't match container port
+- No pods match selector
+- Service type incompatible with environment
+
+## Testing Service Connectivity
+
+```bash
+# Check service endpoints
+kubectl get endpoints backend-service -n todo-app
+
+# Test internal connectivity (from another pod)
+kubectl run -it --rm debug --image=alpine --restart=Never -n todo-app -- \
+  wget -qO- http://backend-service:8006/health
+
+# Test external connectivity (NodePort)
+curl http://$(minikube ip):30000
+
+# Port forward for local testing
+kubectl port-forward svc/frontend-service 3000:3000 -n todo-app
+```
+
+## Service Types Comparison
+
+| Type | Use Case | External Access | Load Balancer |
+|------|----------|-----------------|---------------|
+| ClusterIP | Internal services | No | Yes (internal) |
+| NodePort | Development/testing | Yes (node IP:port) | Yes |
+| LoadBalancer | Production (cloud) | Yes (cloud LB) | Yes |
+
+## Best Practices
+
+1. **Use ClusterIP for internal services** (backend)
+2. **Use NodePort for local development** (frontend)
+3. **Name ports** for better readability
+4. **Match selectors exactly** with Deployment labels
+5. **Document DNS names** for service discovery
+6. **Test connectivity** before deploying dependent services

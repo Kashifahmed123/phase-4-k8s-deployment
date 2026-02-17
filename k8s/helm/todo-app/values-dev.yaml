@@ -1,0 +1,49 @@
+# Development environment overrides for todo-app
+# Usage: helm install todo-app ./k8s/helm/todo-app -f values-dev.yaml
+
+# Backend configuration for development
+backend:
+  # Single replica for faster development
+  replicas: 1
+
+  # Always pull from local Minikube cache
+  imagePullPolicy: IfNotPresent
+
+  # Reduced resources for local development
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Frontend configuration for development
+frontend:
+  # Single replica for faster development
+  replicas: 1
+
+  # Always pull from local Minikube cache
+  imagePullPolicy: IfNotPresent
+
+  # Reduced resources for local development
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Development configuration
+config:
+  environment: "development"
+  logLevel: "debug"
+  frontendUrl: "http://localhost:3000"
+
+# Note: Secrets must still be provided at install time
+# Example:
+#   helm install todo-app ./k8s/helm/todo-app \
+#     -f values-dev.yaml \
+#     --set secrets.databaseUrl="sqlite+aiosqlite:///./test.db" \
+#     --set secrets.authSecret="dev-secret-key-32-characters-long"

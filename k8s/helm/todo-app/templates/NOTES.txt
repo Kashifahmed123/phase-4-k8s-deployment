@@ -1,0 +1,142 @@
+Thank you for installing {{ .Chart.Name }}!
+
+Your release is named {{ .Release.Name }}.
+
+========================================
+Todo-AI Application - Phase IV
+========================================
+
+Chart Version: {{ .Chart.Version }}
+App Version: {{ .Chart.AppVersion }}
+Namespace: {{ .Values.namespace.name }}
+
+========================================
+Deployment Status
+========================================
+
+To check the status of your deployment:
+
+  kubectl get all -n {{ .Values.namespace.name }}
+
+To check pod status:
+
+  kubectl get pods -n {{ .Values.namespace.name }}
+
+To check service endpoints:
+
+  kubectl get svc -n {{ .Values.namespace.name }}
+
+========================================
+Accessing the Application
+========================================
+
+{{- if eq .Values.frontend.service.type "NodePort" }}
+
+Option 1: Access via NodePort
+------------------------------
+1. Get the Minikube IP:
+   export NODE_IP=$(minikube ip)
+
+2. Get the NodePort:
+   export NODE_PORT={{ .Values.frontend.service.nodePort }}
+
+3. Access the application:
+   echo "http://$NODE_IP:$NODE_PORT"
+
+   Or open directly:
+   minikube service frontend-service -n {{ .Values.namespace.name }}
+
+{{- end }}
+
+Option 2: Access via Port-Forward (Recommended for Development)
+----------------------------------------------------------------
+1. Forward the frontend service:
+   kubectl port-forward -n {{ .Values.namespace.name }} svc/frontend-service 3000:3000
+
+2. Open your browser to:
+   http://localhost:3000
+
+3. To forward the backend service (optional):
+   kubectl port-forward -n {{ .Values.namespace.name }} svc/backend-service 8006:8006
+
+========================================
+Health Checks
+========================================
+
+Backend health:
+  kubectl port-forward -n {{ .Values.namespace.name }} svc/backend-service 8006:8006 &
+  curl http://localhost:8006/health
+
+Frontend health:
+  kubectl port-forward -n {{ .Values.namespace.name }} svc/frontend-service 3000:3000 &
+  curl http://localhost:3000/api/health
+
+========================================
+Monitoring
+========================================
+
+View backend logs:
+  kubectl logs -n {{ .Values.namespace.name }} -l app=backend -f
+
+View frontend logs:
+  kubectl logs -n {{ .Values.namespace.name }} -l app=frontend -f
+
+Check resource usage (requires metrics-server):
+  kubectl top pods -n {{ .Values.namespace.name }}
+
+========================================
+Scaling
+========================================
+
+Scale frontend replicas:
+  kubectl scale deployment frontend-deployment -n {{ .Values.namespace.name }} --replicas=3
+
+Scale backend replicas:
+  kubectl scale deployment backend-deployment -n {{ .Values.namespace.name }} --replicas=2
+
+Or use Helm:
+  helm upgrade {{ .Release.Name }} ./k8s/helm/todo-app \
+    --set frontend.replicas=3 \
+    --set backend.replicas=2 \
+    --reuse-values
+
+========================================
+Troubleshooting
+========================================
+
+If pods are not starting:
+  kubectl describe pods -n {{ .Values.namespace.name }}
+  kubectl get events -n {{ .Values.namespace.name }} --sort-by='.lastTimestamp'
+
+If images are not found:
+  minikube image load {{ .Values.backend.image }}
+  minikube image load {{ .Values.frontend.image }}
+
+For more help, see:
+  docs/troubleshooting.md
+
+========================================
+Next Steps
+========================================
+
+1. Verify all pods are running:
+   kubectl get pods -n {{ .Values.namespace.name }}
+
+2. Access the application and test:
+   - User registration and login
+   - Task creation and management
+   - AI chatbot functionality
+
+3. Monitor resource usage:
+   kubectl top pods -n {{ .Values.namespace.name }}
+
+4. Review logs for any errors:
+   kubectl logs -n {{ .Values.namespace.name }} -l app=backend --tail=50
+   kubectl logs -n {{ .Values.namespace.name }} -l app=frontend --tail=50
+
+========================================
+
+For more information, visit:
+  https://github.com/your-org/todo-app
+
+Happy deploying! 🚀

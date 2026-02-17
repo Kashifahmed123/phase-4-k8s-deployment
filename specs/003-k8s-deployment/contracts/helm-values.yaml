@@ -1,0 +1,310 @@
+# Helm Chart Values Contract
+
+**Chart Name**: todo-app
+**Chart Version**: 1.0.0
+**App Version**: 3.0.0 (Phase III)
+**Purpose**: Define contract for Helm chart values.yaml structure
+
+## Required Values
+
+### Backend Configuration
+- `backend.image`: string (required) - Docker image reference
+- `backend.replicas`: integer (required) - Number of replicas (1-10)
+- `backend.resources`: object (required) - Resource limits and requests
+
+### Frontend Configuration
+- `frontend.image`: string (required) - Docker image reference
+- `frontend.replicas`: integer (required) - Number of replicas (1-10)
+- `frontend.resources`: object (required) - Resource limits and requests
+
+### Configuration
+- `config.frontendUrl`: string (required) - Frontend URL
+- `config.environment`: string (required) - Environment name (dev/staging/prod)
+
+### Secrets
+- `secrets.databaseUrl`: string (required) - Database connection string
+- `secrets.authSecret`: string (required) - JWT signing key
+
+## Validation Rules
+
+### Image References
+- Format: `<name>:<tag>` or `<registry>/<name>:<tag>`
+- Tag: Avoid "latest" in production, use semantic versions
+- Local development: Use "latest" with imagePullPolicy: IfNotPresent
+
+### Replica Counts
+- Minimum: 1
+- Maximum: 10 (for local Minikube)
+- Backend: Typically 1 (stateless but single instance sufficient)
+- Frontend: Typically 2+ (for load balancing demonstration)
+
+### Resource Specifications
+- CPU: Use millicores (m) - e.g., 250m = 0.25 cores
+- Memory: Use Mi or Gi - e.g., 256Mi, 1Gi
+- Requests must be <= Limits
+
+### Environment Values
+- Valid: "development", "staging", "production", "test"
+- Affects logging, debugging, and feature flags
+
+## Default Values (values.yaml)
+
+```yaml
+# Backend configuration
+backend:
+  image: todo-backend:latest
+  replicas: 1
+  imagePullPolicy: IfNotPresent
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  probes:
+    liveness:
+      path: /health
+      port: 8006
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readiness:
+      path: /ready
+      port: 8006
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 2
+
+  service:
+    type: ClusterIP
+    port: 8006
+
+# Frontend configuration
+frontend:
+  image: todo-frontend:latest
+  replicas: 2
+  imagePullPolicy: IfNotPresent
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  probes:
+    liveness:
+      path: /api/health
+      port: 3000
+      initialDelaySeconds: 20
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readiness:
+      path: /api/ready
+      port: 3000
+      initialDelaySeconds: 10
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 2
+
+  service:
+    type: NodePort
+    port: 3000
+    nodePort: 30000
+
+# Non-sensitive configuration
+config:
+  frontendUrl: "http://localhost:3000"
+  environment: "development"
+  logLevel: "info"
+
+# Sensitive configuration (provide at install time)
+secrets:
+  databaseUrl: ""  # sqlite+aiosqlite:///./test.db
+  authSecret: ""   # your-secret-key-here
+  jwtAlgorithm: "HS256"
+
+# Namespace configuration
+namespace:
+  create: true
+  name: todo-app
+```
+
+## Environment-Specific Overrides
+
+### Development (values-dev.yaml)
+
+```yaml
+backend:
+  replicas: 1
+  imagePullPolicy: IfNotPresent
+
+frontend:
+  replicas: 1  # Single replica for faster development
+  imagePullPolicy: IfNotPresent
+
+config:
+  environment: "development"
+  logLevel: "debug"
+```
+
+### Production (values-prod.yaml)
+
+```yaml
+backend:
+  image: todo-backend:v1.0.0  # Specific version
+  replicas: 3
+  imagePullPolicy: Always
+
+frontend:
+  image: todo-frontend:v1.0.0
+  replicas: 5
+  imagePullPolicy: Always
+
+config:
+  environment: "production"
+  logLevel: "warn"
+
+# Secrets provided via CI/CD or secret management
+```
+
+## Usage Patterns
+
+### Install with Default Values
+
+```bash
+helm install todo-app ./k8s/helm/todo-app \
+  --set secrets.databaseUrl="sqlite+aiosqlite:///./test.db" \
+  --set secrets.authSecret="your-secret-key"
+```
+
+### Install with Environment Override
+
+```bash
+helm install todo-app ./k8s/helm/todo-app \
+  -f ./k8s/helm/todo-app/values-dev.yaml \
+  --set secrets.databaseUrl="sqlite+aiosqlite:///./test.db" \
+  --set secrets.authSecret="your-secret-key"
+```
+
+### Upgrade with New Values
+
+```bash
+helm upgrade todo-app ./k8s/helm/todo-app \
+  --set backend.replicas=2 \
+  --set frontend.replicas=3
+```
+
+### Install with Values File
+
+```bash
+# Create custom-values.yaml
+cat > custom-values.yaml <<EOF
+secrets:
+  databaseUrl: "sqlite+aiosqlite:///./test.db"
+  authSecret: "my-secret-key-32-characters-long"
+
+backend:
+  replicas: 2
+
+frontend:
+  replicas: 3
+EOF
+
+helm install todo-app ./k8s/helm/todo-app -f custom-values.yaml
+```
+
+## Template Usage
+
+### Accessing Values in Templates
+
+```yaml
+# In deployment.yaml template
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-backend
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  template:
+    spec:
+      containers:
+      - name: backend
+        image: {{ .Values.backend.image }}
+        resources:
+          {{- toYaml .Values.backend.resources | nindent 10 }}
+```
+
+### Conditional Rendering
+
+```yaml
+{{- if .Values.namespace.create }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.namespace.name }}
+{{- end }}
+```
+
+### Required Values
+
+```yaml
+# Fail if secret not provided
+databaseUrl: {{ required "secrets.databaseUrl is required" .Values.secrets.databaseUrl }}
+```
+
+## Contract Violations
+
+### Critical Violations (Install will fail)
+- Missing required values (secrets)
+- Invalid resource format
+- Invalid replica count (< 1 or > 10)
+- Invalid image reference
+
+### Warning Violations (Install may succeed but not recommended)
+- Using "latest" tag in production
+- No resource limits defined
+- Replica count = 1 for frontend (no load balancing)
+
+## Validation
+
+### Lint Chart
+
+```bash
+helm lint ./k8s/helm/todo-app
+```
+
+### Dry Run
+
+```bash
+helm install todo-app ./k8s/helm/todo-app \
+  --dry-run --debug \
+  --set secrets.databaseUrl="test" \
+  --set secrets.authSecret="test"
+```
+
+### Template Rendering
+
+```bash
+helm template todo-app ./k8s/helm/todo-app \
+  --set secrets.databaseUrl="test" \
+  --set secrets.authSecret="test"
+```
+
+## Best Practices
+
+1. **Never commit secrets to values.yaml** - Use --set or separate values file
+2. **Use semantic versioning for images** - Avoid "latest" in production
+3. **Document all values** - Add comments explaining purpose
+4. **Provide sensible defaults** - Make installation easy
+5. **Support multiple environments** - Use values-{env}.yaml files
+6. **Validate required values** - Use `required` function in templates
+7. **Use consistent naming** - Follow Helm chart conventions
+8. **Test with dry-run** - Validate before actual installation

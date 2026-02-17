@@ -206,5 +206,55 @@ Wait for consent; never auto-create ADRs. Group related decisions (stacks, authe
 - `history/adr/` — Architecture Decision Records
 - `.specify/` — SpecKit Plus templates and scripts
 
+### Application Structure (Phase III)
+
+- `backend/` — FastAPI backend with Python 3.13+
+  - `src/models/` — SQLModel database models (User, Task, Conversation, Message)
+  - `src/api/` — REST endpoints (auth, tasks, chat)
+  - `src/core/` — Database, config, MCP tools
+  - `src/schemas/` — Pydantic request/response schemas
+- `frontend/` — Next.js 16 frontend with TypeScript
+  - `src/app/` — Next.js app router pages
+  - `src/components/` — React components (TaskList, ChatInterface, FloatingChat)
+  - `src/lib/` — API clients, utilities
+
+### Kubernetes Deployment Structure (Phase IV)
+
+- `k8s/` — Kubernetes deployment artifacts
+  - `dockerfiles/` — Multi-stage Dockerfiles for backend and frontend
+  - `manifests/` — Raw Kubernetes YAML manifests (reference)
+  - `helm/todo-app/` — Helm chart for deployment
+    - `Chart.yaml` — Chart metadata
+    - `values.yaml` — Default configuration
+    - `templates/` — Kubernetes resource templates
+- `scripts/` — Deployment automation scripts
+- `docs/` — Kubernetes setup and deployment guides
+
+## Technology Stack
+
+### Phase III Technologies (Current)
+- **Backend**: Python 3.13+, FastAPI, SQLModel, aiosqlite, python-jose, passlib
+- **Frontend**: TypeScript, Next.js 16, React 19, Tailwind CSS
+- **Database**: SQLite (development), PostgreSQL (production-ready)
+- **Authentication**: JWT with Better Auth
+- **AI**: OpenAI Agents SDK (placeholder), MCP tools for task management
+- **Package Management**: uv (Python), npm (Node.js)
+
+### Phase IV Technologies (Kubernetes Deployment)
+- **Containerization**: Docker 24+, multi-stage builds
+- **Orchestration**: Kubernetes 1.28+, Minikube (local development)
+- **Package Management**: Helm 3.x for Kubernetes manifests
+- **Container Registry**: Local images (Minikube), Docker Hub (future)
+- **Deployment**: Helm charts with values-based configuration
+- **Monitoring**: kubectl, Kubernetes metrics-server
+- **AI DevOps Tools**: Gordon (Docker AI), kubectl-ai, Kagent (optional)
+
+### Deployment Workflow (Phase IV)
+1. Build Docker images: `docker build -f k8s/dockerfiles/backend.Dockerfile`
+2. Load into Minikube: `minikube image load todo-backend:latest`
+3. Deploy with Helm: `helm install todo-app ./k8s/helm/todo-app`
+4. Access application: `kubectl port-forward` or NodePort
+5. Monitor: `kubectl get pods`, `kubectl logs`, `kubectl top`
+
 ## Code Standards
 See `.specify/memory/constitution.md` for code quality, testing, performance, security, and architecture principles.

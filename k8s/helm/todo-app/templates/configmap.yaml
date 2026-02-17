@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-app-config
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- include "todo-app.labels" . | nindent 4 }}
+data:
+  # Frontend URL
+  FRONTEND_URL: {{ .Values.config.frontendUrl | quote }}
+
+  # Environment (development, staging, production)
+  ENVIRONMENT: {{ .Values.config.environment | quote }}
+
+  # Log level (debug, info, warn, error)
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}

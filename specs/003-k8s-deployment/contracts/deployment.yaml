@@ -1,0 +1,224 @@
+# Kubernetes Deployment Contract
+
+**Resource Type**: Deployment
+**API Version**: apps/v1
+**Purpose**: Define contract for backend and frontend Deployment manifests
+
+## Required Fields
+
+### Metadata
+- `name`: string (required) - Deployment name
+- `namespace`: string (required) - Must be "todo-app"
+- `labels`: map (required) - Must include app, tier, phase
+
+### Spec
+- `replicas`: integer (required) - Number of pod replicas (1-10)
+- `selector`: object (required) - Label selector for pods
+- `template`: object (required) - Pod template specification
+
+### Selector
+- `matchLabels`: map (required) - Must match pod template labels
+
+### Pod Template
+- `metadata.labels`: map (required) - Must include app, tier
+- `spec.containers`: array (required) - Container specifications
+
+### Container Specification
+- `name`: string (required) - Container name
+- `image`: string (required) - Docker image reference
+- `ports`: array (required) - Exposed ports
+- `env` or `envFrom`: array (optional) - Environment variables
+- `resources`: object (required) - Resource limits and requests
+- `livenessProbe`: object (required) - Liveness probe configuration
+- `readinessProbe`: object (required) - Readiness probe configuration
+
+## Validation Rules
+
+### Replicas
+- Minimum: 1
+- Maximum: 10 (for local Minikube)
+- Backend: Typically 1
+- Frontend: Typically 2+ for load balancing
+
+### Resources
+- `requests.cpu`: Must be <= limits.cpu
+- `requests.memory`: Must be <= limits.memory
+- Recommended: requests = 50% of limits
+
+### Probes
+- `initialDelaySeconds`: 10-30 seconds
+- `periodSeconds`: 5-10 seconds
+- `timeoutSeconds`: 3-5 seconds
+- `failureThreshold`: 2-3 attempts
+
+### Image Pull Policy
+- Local images: "IfNotPresent"
+- Registry images: "Always"
+
+## Example: Backend Deployment
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-deployment
+  namespace: todo-app
+  labels:
+    app: backend
+    tier: api
+    phase: "4"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+      tier: api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: backend
+        tier: api
+    spec:
+      containers:
+      - name: backend
+        image: todo-backend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8006
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: todo-app-config
+        - secretRef:
+            name: todo-app-secrets
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8006
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8006
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          allowPrivilegeEscalation: false
+```
+
+## Example: Frontend Deployment
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-deployment
+  namespace: todo-app
+  labels:
+    app: frontend
+    tier: web
+    phase: "4"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+      tier: web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: frontend
+        tier: web
+    spec:
+      containers:
+      - name: frontend
+        image: todo-frontend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 3000
+          protocol: TCP
+        env:
+        - name: NEXT_PUBLIC_API_URL
+          value: "http://backend-service:8006"
+        envFrom:
+        - configMapRef:
+            name: todo-app-config
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 20
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /api/ready
+            port: 3000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          allowPrivilegeEscalation: false
+```
+
+## Contract Violations
+
+### Critical Violations (Deployment will fail)
+- Missing required fields
+- Invalid resource references (ConfigMap/Secret not found)
+- Image not available
+- Port conflicts
+
+### Warning Violations (Deployment may succeed but not recommended)
+- No resource limits defined
+- No health probes configured
+- Running as root user
+- No security context defined
+
+## Testing Contract Compliance
+
+```bash
+# Validate manifest syntax
+kubectl apply --dry-run=client -f deployment.yaml
+
+# Validate against cluster
+kubectl apply --dry-run=server -f deployment.yaml
+
+# Check deployment status
+kubectl rollout status deployment/backend-deployment -n todo-app
+```

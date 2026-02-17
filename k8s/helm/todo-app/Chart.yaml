@@ -1,0 +1,20 @@
+apiVersion: v2
+name: todo-app
+version: 1.0.0
+appVersion: "3.0.0"
+description: Todo-AI application with AI chatbot - Phase IV Kubernetes deployment
+type: application
+keywords:
+  - todo
+  - ai
+  - chatbot
+  - kubernetes
+  - fastapi
+  - nextjs
+home: https://github.com/your-org/todo-app
+sources:
+  - https://github.com/your-org/todo-app
+maintainers:
+  - name: Todo-AI Team
+    email: team@todo-ai.example.com
+icon: https://todo-ai.example.com/icon.png

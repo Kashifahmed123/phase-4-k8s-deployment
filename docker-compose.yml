@@ -1,0 +1,110 @@
+version: '3.8'
+
+# Docker Compose configuration for local testing of Todo-AI application
+# Usage: docker-compose up -d
+# Access: http://localhost:3000
+
+services:
+  # Backend service (FastAPI)
+  backend:
+    image: todo-backend:latest
+    container_name: todo-backend
+    build:
+      context: ./backend
+      dockerfile: ../k8s/dockerfiles/backend.Dockerfile
+    ports:
+      - "8006:8006"
+    environment:
+      # Database configuration
+      - DATABASE_URL=sqlite+aiosqlite:///./test.db
+
+      # Authentication secrets
+      - BETTER_AUTH_SECRET=dev-secret-key-32-characters-long
+      - JWT_ALGORITHM=HS256
+
+      # Application configuration
+      - ENVIRONMENT=development
+      - LOG_LEVEL=info
+      - FRONTEND_URL=http://localhost:3000
+
+      # OpenAI API key (optional - for AI chatbot)
+      # - OPENAI_API_KEY=your-openai-api-key-here
+    volumes:
+      # Persist SQLite database
+      - backend-data:/app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8006/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - todo-network
+    restart: unless-stopped
+
+  # Frontend service (Next.js)
+  frontend:
+    image: todo-frontend:latest
+    container_name: todo-frontend
+    build:
+      context: ./frontend
+      dockerfile: ../k8s/dockerfiles/frontend.Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      # Backend API URL (internal Docker network)
+      - NEXT_PUBLIC_API_URL=http://backend:8006
+
+      # Application configuration
+      - NODE_ENV=production
+      - PORT=3000
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - todo-network
+    restart: unless-stopped
+
+# Networks
+networks:
+  todo-network:
+    driver: bridge
+    name: todo-network
+
+# Volumes
+volumes:
+  backend-data:
+    name: todo-backend-data
+    driver: local
+
+# Usage Instructions:
+#
+# 1. Build images (if not already built):
+#    docker-compose build
+#
+# 2. Start services:
+#    docker-compose up -d
+#
+# 3. View logs:
+#    docker-compose logs -f
+#
+# 4. Check status:
+#    docker-compose ps
+#
+# 5. Stop services:
+#    docker-compose down
+#
+# 6. Stop and remove volumes:
+#    docker-compose down -v
+#
+# 7. Access application:
+#    Frontend: http://localhost:3000
+#    Backend API: http://localhost:8006
+#    Backend Health: http://localhost:8006/health
+#    Backend Docs: http://localhost:8006/docs
